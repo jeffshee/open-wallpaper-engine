@@ -15,6 +15,7 @@
 //             {"command":"set_fps","value":N}
 //             {"command":"set_fill_mode","value":"stretch"|"fit"|"crop"}
 //             {"command":"mouse_move","x":0..1,"y":0..1}
+//             {"command":"mouse_button","button":0|1|2,"down":true|false}
 //             {"command":"set_user_property","key":K,"value":V}
 
 #include <csignal>
@@ -183,6 +184,10 @@ void apply_control(owe::SceneWallpaper& wp, const std::string& line) {
     } else if (cmd == "mouse_move") {
         wp.mouseEnter(true);
         wp.mouseInput(num("x"_str, 0.5), num("y"_str, 0.5));
+    } else if (cmd == "mouse_button") {
+        // GLFW numbering: 0=left, 1=right, 2=middle (see mouseButton).
+        wp.mouseButton(static_cast<int>(num("button"_str, 0.0)),
+                       boolean("down"_str, false));
     } else if (cmd == "set_user_property") {
         auto key = obj.get("key"_str);
         auto val = obj.get("value"_str);
