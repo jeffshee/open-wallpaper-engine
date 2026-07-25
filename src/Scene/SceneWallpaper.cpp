@@ -51,12 +51,16 @@ class RenderMsg final {
               (RequestPreparedPassDiagnostics, (RenderPassDiagnosticCallback cb;)), (Shutdown))
 };
 
+// Local stub: wavsen removed the device-event API upstream (history was
+// force-pushed); audio device hotplug handling is disabled in this build.
+struct StubAudioDeviceEvent {};
+
 class MainMsg final {
     RSTD_ENUM(MainMsg, (LoadScene), (Configure, (SceneWallpaperConfig config;)),
               (SetFps, (u32 fps;)), (SetVolume, (f32 volume;)),
               (SetVolumeScale, (f32 scale; u32 fade_ms { 0 };)), (SetMuted, (bool muted;)),
               (SetAudioClientIdentity, (SceneAudioClientIdentity identity;)),
-              (AudioDeviceEvent, (wavsen::audio::AudioDeviceEvent event;)),
+              (AudioDeviceEvent, (StubAudioDeviceEvent event;)),
               (SetFillMode, (FillMode mode;)), (SetSpeed, (f32 speed;)),
               (SetUserProperty, (std::string key; Json value;)),
               (SetFirstFrameCallback, (FirstFrameCallback cb;)),
@@ -1030,7 +1034,8 @@ void SceneRuntimeController::startMainLoop() {
                 RSTD_CASE_PAYLOAD(LoadBenchFinish, value) { on(rstd::move(value)); }
                 RSTD_CASE_PAYLOAD(FirstFrame, value) { on(rstd::move(value)); }
                 RSTD_CASE(Shutdown) {
-                    m_sound_manager->shutdown();
+                    // new wavsen API has no shutdown(); unmount streams
+                    m_sound_manager->unmount_all();
                     finishLoadBench();
                     shutdown = true;
                 }
@@ -1063,11 +1068,8 @@ void SceneRuntimeController::stopMainLoop() {
 void SceneRuntimeController::onLoadScene() {
     if (m_render_controller->renderInited()) {
         if (! m_audio_activated) {
-            auto tx = sender();
-            m_sound_manager->activate(
-                [tx = rstd::move(tx)](wavsen::audio::AudioDeviceEvent event) mutable {
-                    (void)tx.send(MainMsg::AudioDeviceEvent(rstd::move(event)));
-                });
+            // new wavsen API: no activate()/device-event callback; just init
+            (void)m_sound_manager->init();
             m_audio_activated = true;
         }
         loadScene();
@@ -1123,7 +1125,7 @@ void SceneRuntimeController::on(MainMsg::SetAudioClientIdentity_payload&& m) {
 }
 
 void SceneRuntimeController::on(MainMsg::AudioDeviceEvent_payload&& m) {
-    m_sound_manager->on_device_event(rstd::move(m.event));
+    (void)m; // new wavsen API has no device events; stubbed
 }
 
 void SceneRuntimeController::on(MainMsg::SetFillMode_payload&& m) {

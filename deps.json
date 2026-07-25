@@ -69,7 +69,7 @@
     }
   },
   {
-    "commit": "49e5ce5c4bbf27bb17fb986d5c9944d9167cf5ae",
+    "commit": "5b01f0af673d99ebd3b85a4dff2b8a613ffa4fff",
     "dest": "build/_flatpak_deps/wavsen-src",
     "disable-shallow-clone": true,
     "type": "git",
