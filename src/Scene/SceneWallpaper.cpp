@@ -524,9 +524,23 @@ void SceneRenderController::onDraw() {
             first_draw ? SceneLoadSpan(load_bench, &SceneLoadProbeIds::render_first_frame_prepare)
                        : rstd::bench::probe::SpanGuard {};
         {
-            auto pos = m_mouse_pos.load();
-            m_scene->SetPointerPosition(array<float, 2> { pos[usize()], pos[usize(1)] });
-            if (m_uniform_input) m_uniform_input->SetPointerInput(pos[usize()], pos[usize(1)]);
+            // Pointer arrives normalized to the render target, but
+            // pointer-driven effects sample in scene space; the fill-mode
+            // camera (UpdateCameraFillMode) may show only a slice of the
+            // scene (ASPECTCROP) or more than it (ASPECTFIT). Map through
+            // the camera's extent so the pointer tracks the same on-screen
+            // point under any fill mode / target aspect.
+            auto  pos = m_mouse_pos.load();
+            float px = pos[usize()], py = pos[usize(1)];
+            auto   ortho = m_scene->Ortho();
+            double sw = ortho[usize()].to_primitive(), sh = ortho[usize(1)].to_primitive();
+            if (auto cam = m_scene->CameraMut("global"_str); cam.is_some() && sw > 0 && sh > 0) {
+                auto& c = **cam;
+                px      = 0.5f + (px - 0.5f) * static_cast<float>(c.Width() / sw);
+                py      = 0.5f + (py - 0.5f) * static_cast<float>(c.Height() / sh);
+            }
+            m_scene->SetPointerPosition(array<float, 2> { px, py });
+            if (m_uniform_input) m_uniform_input->SetPointerInput(px, py);
         }
         // Drive any per-Scene scenescripts before particle emission.
         // Scripts mutate SceneNode transforms (scale/origin/angles) so
