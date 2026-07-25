@@ -79,6 +79,11 @@ if(BUILD_WAYWALLEN)
     add_subdirectory(waywallen)
 endif()
 
+option(BUILD_HOTARU_PRODUCER "Build the hotaru scene producer subprocess" OFF)
+if(BUILD_WESCENE AND BUILD_HOTARU_PRODUCER)
+    add_subdirectory(hotaru)
+endif()
+
 pkg_check_modules(GLFW IMPORTED_TARGET glfw3)
 option(BUILD_VIEWER "Build the GLFW standalone viewer" ${GLFW_FOUND})
 if((BUILD_WESCENE AND BUILD_VIEWER) OR (BUILD_WEWEB AND BUILD_VIEWER))
