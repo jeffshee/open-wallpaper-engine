@@ -523,15 +523,16 @@ void SceneRenderController::onDraw() {
         auto first_frame_prepare_span =
             first_draw ? SceneLoadSpan(load_bench, &SceneLoadProbeIds::render_first_frame_prepare)
                        : rstd::bench::probe::SpanGuard {};
+        // Pointer arrives normalized to the render target, but
+        // pointer-driven effects sample in scene space; the fill-mode
+        // camera (UpdateCameraFillMode) may show only a slice of the
+        // scene (ASPECTCROP) or more than it (ASPECTFIT). Map through
+        // the camera's extent so the pointer tracks the same on-screen
+        // point under any fill mode / target aspect. Used by both the
+        // pointer uniform below and the scenescript cursor inputs.
+        auto  pointer_pos = m_mouse_pos.load();
+        float px = pointer_pos[usize()], py = pointer_pos[usize(1)];
         {
-            // Pointer arrives normalized to the render target, but
-            // pointer-driven effects sample in scene space; the fill-mode
-            // camera (UpdateCameraFillMode) may show only a slice of the
-            // scene (ASPECTCROP) or more than it (ASPECTFIT). Map through
-            // the camera's extent so the pointer tracks the same on-screen
-            // point under any fill mode / target aspect.
-            auto  pos = m_mouse_pos.load();
-            float px = pos[usize()], py = pos[usize(1)];
             auto   ortho = m_scene->Ortho();
             double sw = ortho[usize()].to_primitive(), sh = ortho[usize(1)].to_primitive();
             if (auto cam = m_scene->CameraMut("global"_str); cam.is_some() && sw > 0 && sh > 0) {
@@ -558,11 +559,10 @@ void SceneRenderController::onDraw() {
             fi.canvas_h    = static_cast<float>(ortho[usize(1)].to_primitive());
             fi.screen_w    = fi.canvas_w;
             fi.screen_h    = fi.canvas_h;
-            {
-                auto pos    = m_mouse_pos.load();
-                fi.cursor_x = pos[usize()];
-                fi.cursor_y = pos[usize(1)];
-            }
+            // Same camera-mapped pointer as above — scripts sample in
+            // scene space too.
+            fi.cursor_x = px;
+            fi.cursor_y = py;
             fi.cursor_in_window             = cursorInWindow();
             fi.mouse_buttons_down           = buttonsDown().to_primitive();
             fi.mouse_buttons_pressed        = consumePressed().to_primitive();
